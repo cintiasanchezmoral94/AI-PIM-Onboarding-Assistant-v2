@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI PIM Onboarding Assistant - MVP</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f4f8; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #1a3a6b, #2563eb); padding: 16px 32px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.15); position: sticky; top: 0; z-index: 100; }
+        .header-logo { display: flex; align-items: center; gap: 12px; }
+        .header-logo svg { width: 32px; height: 32px; fill: white; }
+        .header-logo h1 { color: white; font-size: 18px; font-weight: 600; }
+        .header-user { color: rgba(255,255,255,0.8); font-size: 14px; }
+        .screen { display: none; }
+        .screen.active { display: block; }
+        .container { max-width: 900px; margin: 32px auto; padding: 0 20px; }
+        .card { background: white; border-radius: 12px; padding: 28px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); margin-bottom: 24px; }
+        .card-title { font-size: 18px; font-weight: 600; color: #1a3a6b; margin-bottom: 6px; }
+        .card-subtitle { font-size: 13px; color: #64748b; margin-bottom: 20px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-label { font-size: 11px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+        .form-input { padding: 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 14px; color: #1e293b; background: #f8fafc; }
+        .form-input.prefilled { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; font-weight: 500; }
+        .multiselect-input { padding: 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 14px; background: white; cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px; min-height: 44px; align-items: center; }
+        .multiselect-tag { background: #dbeafe; color: #1e40af; padding: 4px 10px; border-radius: 16px; font-size: 12px; font-weight: 500; }
+        .multiselect-dropdown { background: white; border: 1.5px solid #e2e8f0; border-radius: 8px; margin-top: 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); max-height: 180px; overflow-y: auto; }
+        .multiselect-option { padding: 10px 14px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        .multiselect-option:hover { background: #eff6ff; }
+        .multiselect-option .cb { width: 16px; height: 16px; border: 2px solid #cbd5e1; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; }
+        .multiselect-option.selected .cb { background: #2563eb; border-color: #2563eb; color: white; }
+        .upload-area { border: 2px dashed #bfdbfe; border-radius: 12px; padding: 36px; text-align: center; cursor: pointer; background: #f8fafc; transition: all 0.2s; }
+        .upload-area:hover { border-color: #2563eb; background: #eff6ff; }
+        .upload-icon { font-size: 36px; margin-bottom: 10px; }
+        .upload-text { font-size: 14px; color: #475569; }
+        .upload-subtext { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+        .upload-file { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #eff6ff; border-radius: 8px; border: 1px solid #bfdbfe; margin-top: 16px; }
+        .upload-file-info { flex: 1; }
+        .upload-file-name { font-size: 14px; font-weight: 500; color: #1e293b; }
+        .upload-file-size { font-size: 12px; color: #64748b; }
+        .btn-primary { background: linear-gradient(135deg, #1a3a6b, #2563eb); color: white; padding: 14px 32px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 24px; transition: transform 0.1s, box-shadow 0.2s; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(37,99,235,0.4); }
+        .step-indicator { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 28px; }
+        .step { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+        .step.active { background: #2563eb; color: white; }
+        .step.done { background: #059669; color: white; }
+        .step.inactive { background: #e2e8f0; color: #94a3b8; }
+        .step-line { width: 32px; height: 2px; background: #e2e8f0; }
+        .step-line.done { background: #059669; }
+        .step-line.active { background: #2563eb; }
+
+        /* Loading */
+        .loading-wrap { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 64px); }
+        .loading-card { background: white; border-radius: 16px; padding: 56px 64px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); text-align: center; max-width: 480px; width: 100%; }
+        .spinner { width: 56px; height: 56px; border: 4px solid #e2e8f0; border-top: 4px solid #2563eb; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 24px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-title { font-size: 20px; font-weight: 600; color: #1a3a6b; margin-bottom: 8px; }
+        .loading-sub { font-size: 14px; color: #64748b; margin-bottom: 24px; }
+        .progress-bar { background: #e2e8f0; border-radius: 8px; height: 6px; overflow: hidden; margin-bottom: 12px; }
+        .progress-fill { background: linear-gradient(90deg, #2563eb, #60a5fa); height: 100%; width: 65%; border-radius: 8px; animation: prog 2.5s ease-in-out infinite; }
+        @keyframes prog { 0%{width:20%} 50%{width:85%} 100%{width:95%} }
+        .steps-list { text-align: left; margin-top: 24px; }
+        .sl-item { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
+        .sl-item.done { color: #059669; }
+        .sl-item.active { color: #2563eb; font-weight: 600; }
+        .sl-item.pending { color: #94a3b8; }
+
+        /* Preview */
+        .summary-bar { display: flex; gap: 12px; margin-bottom: 20px; }
+        .summary-item { background: white; border-radius: 10px; padding: 14px 18px; flex: 1; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .summary-number { font-size: 24px; font-weight: 700; }
+        .summary-label { font-size: 11px; color: #64748b; margin-top: 2px; }
+        .summary-item.success .summary-number { color: #059669; }
+        .summary-item.warning .summary-number { color: #d97706; }
+        .summary-item.error .summary-number { color: #dc2626; }
+        .preview-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .preview-table th { background: #f1f5f9; padding: 9px 10px; text-align: left; font-weight: 600; color: #475569; border-bottom: 2px solid #e2e8f0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .preview-table td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; color: #1e293b; }
+        .preview-table tr:hover { background: #f8fafc; }
+        .badge { padding: 3px 8px; border-radius: 12px; font-size: 10px; font-weight: 600; }
+        .badge-high { background: #d1fae5; color: #065f46; }
+        .badge-med { background: #fef3c7; color: #92400e; }
+        .genart-id { font-family: monospace; background: #eff6ff; padding: 2px 6px; border-radius: 4px; color: #1e40af; font-size: 11px; }
+        .file-preview { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; font-family: monospace; font-size: 11px; color: #475569; line-height: 1.8; max-height: 100px; overflow-y: auto; margin-top: 8px; }
+        .file-header { color: #2563eb; font-weight: 600; }
+        .btn-row { display: flex; gap: 16px; margin-top: 28px; }
+        .btn-accept { background: linear-gradient(135deg, #059669, #10b981); color: white; padding: 14px 28px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; flex: 1; transition: transform 0.1s; }
+        .btn-accept:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(5,150,105,0.4); }
+        .btn-reject { background: white; color: #dc2626; padding: 14px 28px; border: 2px solid #fecaca; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; flex: 1; }
+        .btn-reject:hover { background: #fef2f2; }
+
+        /* Success */
+        .center-wrap { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 64px); }
+        .success-card { background: white; border-radius: 16px; padding: 56px 64px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); text-align: center; max-width: 520px; width: 100%; }
+        .success-icon { width: 72px; height: 72px; background: linear-gradient(135deg, #d1fae5, #a7f3d0); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 36px; animation: pop 0.5s ease; }
+        @keyframes pop { 0%{transform:scale(0)} 60%{transform:scale(1.15)} 100%{transform:scale(1)} }
+        .success-title { font-size: 24px; font-weight: 700; color: #1a3a6b; margin-bottom: 10px; }
+        .success-sub { font-size: 14px; color: #64748b; line-height: 1.6; margin-bottom: 28px; }
+        .files-box { background: #f8fafc; border-radius: 10px; padding: 16px; text-align: left; margin-bottom: 28px; }
+        .files-box-title { font-size: 11px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+        .f-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
+        .f-row-name { flex: 1; font-weight: 500; color: #1e293b; }
+        .f-row-dl { color: #2563eb; font-weight: 600; font-size: 12px; cursor: pointer; }
+        .btn-sm { padding: 10px 24px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; margin: 0 6px; }
+        .btn-sm-blue { background: linear-gradient(135deg, #1a3a6b, #2563eb); color: white; }
+        .btn-sm-outline { background: white; color: #2563eb; border: 2px solid #bfdbfe; }
+
+        /* Reject */
+        .reject-icon { width: 56px; height: 56px; background: #fef2f2; border: 2px solid #fecaca; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 24px; }
+        .feedback-textarea { width: 100%; padding: 12px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 13px; resize: vertical; min-height: 70px; font-family: inherit; margin-top: 8px; margin-bottom: 20px; }
+        .feedback-textarea:focus { outline: none; border-color: #2563eb; }
+        .feedback-textarea::placeholder { color: #94a3b8; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-logo">
+            <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            <h1>AI PIM Onboarding Assistant</h1>
+        </div>
+        <div class="header-user">Welcome, Maria Garcia</div>
+    </div>
+
+    <!-- SCREEN 1: MAIN UPLOAD -->
+    <div id="screen1" class="screen active">
+        <div class="container">
+            <div class="step-indicator">
+                <div class="step active">1</div><div class="step-line"></div>
+                <div class="step inactive">2</div><div class="step-line"></div>
+                <div class="step inactive">3</div><div class="step-line"></div>
+                <div class="step inactive">4</div>
+            </div>
+            <div class="card">
+                <div class="card-title">Account Information</div>
+                <div class="card-subtitle">Your account details are prefilled. Verify before continuing.</div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Account Name</label>
+                        <input class="form-input prefilled" value="AutoParts Europe GmbH" disabled>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Brand Name</label>
+                        <input class="form-input prefilled" value="BrakeMaster Pro" disabled>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Customer ID</label>
+                        <input class="form-input prefilled" value="CUS-2024-08742" disabled>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">Select Parts Family Groups</div>
+                <div class="card-subtitle">Choose the product families that match your portfolio.</div>
+                <div class="multiselect-input">
+                    <span class="multiselect-tag">Braking System</span>
+                    <span class="multiselect-tag">Steering</span>
+                    <span class="multiselect-tag">Suspension / Damping</span>
+                </div>
+                <div class="multiselect-dropdown">
+                    <div class="multiselect-option selected"><span class="cb">✓</span> Braking System</div>
+                    <div class="multiselect-option selected"><span class="cb">✓</span> Steering</div>
+                    <div class="multiselect-option selected"><span class="cb">✓</span> Suspension / Damping</div>
+                    <div class="multiselect-option"><span class="cb"></span> Lights</div>
+                    <div class="multiselect-option"><span class="cb"></span> Engine / Lubrication</div>
+                    <div class="multiselect-option"><span class="cb"></span> Clutch</div>
+                    <div class="multiselect-option"><span class="cb"></span> Exhaust System</div>
+                    <div class="multiselect-option"><span class="cb"></span> Cooling / Heating</div>
+                    <div class="multiselect-option"><span class="cb"></span> Body</div>
+                    <div class="multiselect-option"><span class="cb"></span> Chemical Products</div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">Upload Product Portfolio</div>
+                <div class="card-subtitle">Upload your catalogue in any format (CSV, XLSX, XML, JSON, PDF).</div>
+                <div class="upload-area">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">Drag & drop your file here or <span style="color:#2563eb;font-weight:600;">browse</span></div>
+                    <div class="upload-subtext">Supported: CSV, XLSX, XML, JSON, PDF — Max 10MB</div>
+                </div>
+                <div class="upload-file">
+                    <span style="font-size:20px">📄</span>
+                    <div class="upload-file-info">
+                        <div class="upload-file-name">catalogo_brakemaster_2024.csv</div>
+                        <div class="upload-file-size">245 KB — 87 products detected</div>
+                    </div>
+                </div>
+            </div>
+            <button class="btn-primary" onclick="goTo('screen2')">🚀 Start AI Classification</button>
+        </div>
+    </div>
+
+    <!-- SCREEN 2: LOADING -->
+    <div id="screen2" class="screen">
+        <div class="loading-wrap">
+            <div class="loading-card">
+                <div class="spinner"></div>
+                <div class="loading-title">Classifying your products...</div>
+                <div class="loading-sub">Analyzing 87 products and matching to PIM taxonomy.</div>
+                <div class="progress-bar"><div class="progress-fill"></div></div>
+                <div class="steps-list">
+                    <div class="sl-item done">✓ File parsed (87 products)</div>
+                    <div class="sl-item done">✓ Structure detected (REF, DESCRIPCION, APLICACION)</div>
+                    <div class="sl-item active">⟳ Matching to Generic Articles...</div>
+                    <div class="sl-item pending">○ Generating preview</div>
+                </div>
+                <button class="btn-primary" style="margin-top:32px" onclick="goTo('screen3')">→ Simulate: Skip to Preview</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN 3: PREVIEW -->
+    <div id="screen3" class="screen">
+        <div class="container">
+            <div class="step-indicator">
+                <div class="step done">✓</div><div class="step-line done"></div>
+                <div class="step done">✓</div><div class="step-line active"></div>
+                <div class="step active">3</div><div class="step-line"></div>
+                <div class="step inactive">4</div>
+            </div>
+            <div class="summary-bar">
+                <div class="summary-item success"><div class="summary-number">82</div><div class="summary-label">High Confidence</div></div>
+                <div class="summary-item warning"><div class="summary-number">3</div><div class="summary-label">Needs Review</div></div>
+                <div class="summary-item error"><div class="summary-number">2</div><div class="summary-label">Unclassified</div></div>
+            </div>
+            <div class="card">
+                <div class="card-title">Classification Preview</div>
+                <div class="card-subtitle">Review the AI classification. Accept or reject the batch.</div>
+                <table class="preview-table">
+                    <thead><tr><th>REF</th><th>Your Description</th><th>Proposed Generic Article</th><th>ID</th><th>Conf.</th></tr></thead>
+                    <tbody>
+                        <tr><td>DF-1001</td><td>Disco freno ventilado 312x25mm</td><td>Brake Disc</td><td><span class="genart-id">5528972</span></td><td><span class="badge badge-high">High</span></td></tr>
+                        <tr><td>DF-1002</td><td>Disco freno trasero macizo 272x10mm</td><td>Brake Disc</td><td><span class="genart-id">5528972</span></td><td><span class="badge badge-high">High</span></td></tr>
+                        <tr><td>PF-2001</td><td>Juego pastillas freno delantero</td><td>Brake Pad Set, disc brake</td><td><span class="genart-id">8210624</span></td><td><span class="badge badge-high">High</span></td></tr>
+                        <tr><td>BH-3001</td><td>Latiguillo freno delantero izquierdo</td><td>Brake Hose</td><td><span class="genart-id">4684531</span></td><td><span class="badge badge-high">High</span></td></tr>
+                        <tr><td>BC-4001</td><td>Pinza freno delantera derecha</td><td>Brake Caliper</td><td><span class="genart-id">3741438</span></td><td><span class="badge badge-high">High</span></td></tr>
+                        <tr><td>SD-5001</td><td>Kit reparación pinza eje trasero</td><td>Repair Kit, brake caliper</td><td><span class="genart-id">1701771</span></td><td><span class="badge badge-med">Medium</span></td></tr>
+                        <tr><td>RT-6001</td><td>Rótula dirección exterior</td><td>Tie Rod End</td><td><span class="genart-id">4318855</span></td><td><span class="badge badge-high">High</span></td></tr>
+                    </tbody>
+                </table>
+                <div style="text-align:center;padding:10px;color:#94a3b8;font-size:12px;">Showing 7 of 87 — scroll to see all</div>
+            </div>
+            <div class="card">
+                <div class="card-title">Generated Files Preview</div>
+                <div style="font-weight:600;font-size:12px;color:#1a3a6b;margin-bottom:4px;">📄 config_brakemaster.csv</div>
+                <div class="file-preview">
+                    <span class="file-header">GenArtID;Internal Description</span><br>
+                    5528972;Disco freno ventilado<br>
+                    5528972;Disco freno trasero macizo<br>
+                    8210624;Juego pastillas freno delantero<br>
+                    4684531;Latiguillo freno delantero<br>
+                    3741438;Pinza freno delantera<br>
+                    ...
+                </div>
+                <div style="font-weight:600;font-size:12px;color:#1a3a6b;margin-top:14px;margin-bottom:4px;">📄 articles_brakemaster.csv</div>
+                <div class="file-preview">
+                    <span class="file-header">Numero articulo;Internal Description</span><br>
+                    DF-1001;Disco freno ventilado 312x25mm<br>
+                    DF-1002;Disco freno trasero macizo 272x10mm<br>
+                    PF-2001;Juego pastillas freno delantero<br>
+                    BH-3001;Latiguillo freno delantero izquierdo<br>
+                    ...
+                </div>
+            </div>
+            <div class="btn-row">
+                <button class="btn-accept" onclick="goTo('screen4')">✓ Accept & Generate Files</button>
+                <button class="btn-reject" onclick="goTo('screen5')">✗ Reject & Re-upload</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN 4: SUCCESS -->
+    <div id="screen4" class="screen">
+        <div class="center-wrap">
+            <div class="success-card">
+                <div class="success-icon">✓</div>
+                <div class="success-title">Thank you for trusting us!</div>
+                <div class="success-sub">Your classification has been accepted. Configuration and articles files are ready to download.</div>
+                <div class="files-box">
+                    <div class="files-box-title">Files Generated</div>
+                    <div class="f-row"><span>📄</span><span class="f-row-name">config_brakemaster.csv</span><span class="f-row-dl">Download ↓</span></div>
+                    <div class="f-row"><span>📄</span><span class="f-row-name">articles_brakemaster.csv</span><span class="f-row-dl">Download ↓</span></div>
+                </div>
+                <button class="btn-sm btn-sm-blue">Continue to Attributes →</button>
+                <button class="btn-sm btn-sm-outline" onclick="goTo('screen1')">Start New Onboarding</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN 5: REJECT -->
+    <div id="screen5" class="screen">
+        <div class="center-wrap">
+            <div class="success-card">
+                <div class="reject-icon">↩</div>
+                <div class="success-title">Classification Rejected</div>
+                <div class="success-sub">No problem! You can re-upload your file or adjust your parts family selection.</div>
+                <div style="text-align:left">
+                    <div class="form-label">What went wrong? (Optional)</div>
+                    <textarea class="feedback-textarea" placeholder="e.g., Some products were misclassified, wrong format, wrong parts families..."></textarea>
+                </div>
+                <button class="btn-primary" onclick="goTo('screen1')">← Back to Upload Screen</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function goTo(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            window.scrollTo(0, 0);
+        }
+    </script>
+</body>
+</html>
